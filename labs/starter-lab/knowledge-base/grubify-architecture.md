@@ -57,17 +57,17 @@ done
 ## Source Code
 
 - **GitHub repository:** [github.com/dm-chelupati/grubify](https://github.com/dm-chelupati/grubify)
-- **Language:** Node.js
-- **Container image:** `ghcr.io/dm-chelupati/grubify:latest`
+- **Language:** .NET / C# (ASP.NET Core with Kestrel)
+- **Container image:** Built via ACR (`acrcagrubifyc7z64dh6enwwg.azurecr.io/grubify-api:latest`)
 
 ### Key Files
 
 | File | Purpose |
 |------|---------|
-| `server.js` | Main application entry point |
-| `routes/api.js` | API route handlers (menu, orders) |
-| `routes/admin.js` | Admin endpoints including chaos mode |
-| `middleware/errorHandler.js` | Error handling middleware |
+| `Controllers/CartController.cs` | Cart API — **contains known OOM bug at line 30** |
+| `Controllers/OrderController.cs` | Order endpoints |
+| `Controllers/RestaurantController.cs` | Restaurant/menu endpoints |
+| `Program.cs` | Application entry point |
 | `Dockerfile` | Container build definition |
 
 ---
@@ -123,8 +123,17 @@ These alerts flow automatically to the SRE Agent via the managed resource group 
 | Failure | Symptoms | Root Cause |
 |---------|----------|------------|
 | Chaos mode enabled | HTTP 500 on all endpoints | Intentional fault injection via `/admin/chaos` |
+| **OOM in CartController (P0)** | **`OutOfMemoryException` on every request, endpoint unreachable, container restart loops** | **`static Dictionary<string, Cart> UserCarts` grows unboundedly — no eviction. .NET managed heap exhaustion at `CartController.cs:line 30`. 10+ incidents since 2026-05-06, zero code fixes applied.** |
 | Memory pressure | Slow responses, OOM restarts | Undersized container (1Gi), memory leak in error path |
 | High CPU | Request timeouts | Unthrottled request processing under load |
+
+### Critical: .NET OOM vs Container OOM
+
+**`System.OutOfMemoryException` is invisible to container-level metrics.** The .NET managed heap exhausts before the container hits its memory limit. Container memory metrics will show ~2% while the app is completely broken. Always check application console logs (`ContainerAppConsoleLogs_CL`) for `OutOfMemoryException` — do not rely on platform memory metrics alone.
+
+### Restart Ineffectiveness for OOM
+
+Restarting the container provides only ~28-30 minutes of relief. The `static Dictionary<string, Cart> UserCarts` refills under normal traffic load. The only permanent fix is a code change (LRU eviction, external state store, or bounded collection).
 
 ---
 

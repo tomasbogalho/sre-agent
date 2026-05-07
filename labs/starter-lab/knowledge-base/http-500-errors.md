@@ -357,6 +357,7 @@ requests
 |---------|--------------|-----------|
 | High CPU + errors | Resource exhaustion | Scale out replicas |
 | High Memory + OOM | Memory leak or undersized | Scale up memory, investigate leak |
+| **.NET OOM + low container memory (2%)** | **Managed heap exhaustion (unbounded collection)** | **Check console logs for `OutOfMemoryException`, NOT platform metrics. Inspect code for `static` collections without eviction** |
 | Sudden spike after deploy | Bad code release | Rollback to previous revision |
 | Dependency timeouts | Database/API overload | Check dependency health |
 | Connection refused | Service down or network issue | Check target service status |
